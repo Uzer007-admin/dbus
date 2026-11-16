@@ -166,8 +166,23 @@ func (dec *decoder) decodeU() uint32 {
 	return dec.order.Uint32(dec.buf)
 }
 
+// Wire alignment depends on the validated type code. The Go representation
+// of a struct is a slice, whose wire alignment would ordinarily be 4.
+func signatureAlignment(code byte) int {
+	switch code {
+	case 'y', 'g', 'v':
+		return 1
+	case 'n', 'q':
+		return 2
+	case 'x', 't', 'd', '(', '{':
+		return 8
+	default:
+		return 4
+	}
+}
+
 func (dec *decoder) decode(s string, depth int) any {
-	dec.align(alignment(typeFor(s)))
+	dec.align(signatureAlignment(s[0]))
 	switch s[0] {
 	case 'y':
 		if _, err := io.ReadFull(dec.in, dec.y[:]); err != nil {
@@ -336,14 +351,7 @@ func (dec *decoder) decode(s string, depth int) any {
 		}
 		v := reflect.MakeSlice(reflect.SliceOf(dec.valueType(sig)), 0, capacity)
 		// Even for empty arrays, the correct padding must be included
-		align := alignment(typeFor(s[1:]))
-		if len(s) > 1 && s[1] == '(' {
-			// Special case for arrays of structs
-			// structs decode as a slice of interface{} values
-			// but the dbus alignment does not match this
-			align = 8
-		}
-		dec.align(align)
+		dec.align(signatureAlignment(sig[0]))
 		spos := dec.pos
 		for dec.pos < spos+int(length) {
 			ev := dec.decode(s[1:], depth+1)
@@ -357,7 +365,6 @@ func (dec *decoder) decode(s string, depth int) any {
 		if depth >= 64 {
 			codecPanic(FormatError("input exceeds container depth limit"))
 		}
-		dec.align(8)
 		v := make([]any, 0)
 		s = s[1 : len(s)-1]
 		for s != "" {
