@@ -2,7 +2,6 @@ package dbus
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 )
@@ -26,7 +25,7 @@ func getSessionBusPlatformAddress() (string, error) {
 func getSystemBusPlatformAddress() (string, error) {
 	address := os.Getenv("DBUS_LAUNCHD_SESSION_BUS_SOCKET")
 	if address != "" {
-		return fmt.Sprintf("unix:path=%s", address)
+		return "unix:path=" + address, nil
 	}
 	return defaultSystemBusAddress, nil
 }
